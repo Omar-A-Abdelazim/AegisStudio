@@ -50,18 +50,21 @@
   // first = true: load the current session. Later calls: only what is new.
   async function pull(first) {
     if (!configured()) return { packets: local.splice(0), reset: false, sessionStart: '', unconfigured: true };
-    const meta = Number(await getJson('/meta/resetTs.json')) || 0;
-    let reset = false;
-    if (first || meta !== resetTs) {
-      reset = !first;
-      resetTs = meta; lastTs = meta; seen = new Set(); local = [];
-      if (reset) nextId = 1;
-      const all = await fetchData(resetTs, 1500);
-      return { packets: all, reset: reset, sessionStart: resetTs ? stamp(resetTs) : '' };
+    try {
+      const meta = Number(await getJson('/meta/resetTs.json')) || 0;
+      if (first || meta !== resetTs) {
+        const reset = !first;
+        resetTs = meta; lastTs = meta; seen = new Set(); local = [];
+        if (reset) nextId = 1;
+        const all = await fetchData(resetTs, 1500);
+        return { packets: all, reset: reset, sessionStart: resetTs ? stamp(resetTs) : '' };
+      }
+      const fresh = await fetchData(lastTs, 0);
+      return { packets: fresh.concat(local.splice(0)), reset: false, sessionStart: resetTs ? stamp(resetTs) : '' };
+    } catch (e) {
+      // Firebase unreachable: still show demo packets that live in this tab
+      return { packets: local.splice(0), reset: false, sessionStart: '', error: e };
     }
-    const fresh = await fetchData(lastTs, 0);
-    const mine = local.splice(0);
-    return { packets: fresh.concat(mine), reset: false, sessionStart: resetTs ? stamp(resetTs) : '' };
   }
 
   // Reset = a marker in the database. Old rows stay in Firebase (delete them in the console if you want), but the page ignores them.

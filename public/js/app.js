@@ -27,12 +27,13 @@
   const animSeen = new Map();
 
   /* ---------- tabs ---------- */
-  const TABS = ['live', 'ana', 'rep'];
+  const TABS = ['live', 'ana', 'rep', 'jny'];
   function showTab(k) {
     TABS.forEach((t) => { $('tab-' + t).hidden = t !== k; $('t-' + t).setAttribute('aria-selected', t === k ? 'true' : 'false'); });
     if (k !== 'live') stage.clear();
     if (k === 'ana') renderAna();
     if (k === 'rep') renderReport();
+    if (k === 'jny') Journey.show();
   }
   TABS.forEach((t) => $('t-' + t).addEventListener('click', () => showTab(t)));
   const curTab = () => TABS.find((t) => !$('tab-' + t).hidden);
@@ -72,8 +73,11 @@
     tr.title = 'Replay this flight';
     tr.innerHTML = '<td>' + esc(p.timestamp) + '</td><td>' + esc(p.node) + '</td><td>' + esc(p.dir) + '</td><td>' + esc(p.channel) + '</td><td>' + esc(p.method) +
       '</td><td>' + esc(p.seq) + '</td><td>' + esc(p.epoch || 0) + '</td><td>' + esc(p.msg) + '</td><td>' + esc(p.hex) + '</td><td>' + f2(num(p.enc_ms)) + '</td><td>' + f2(num(p.air_ms)) +
-      '</td><td>' + esc(p.retries == null ? '' : p.retries) + '</td><td><span class="chip' + (bad ? ' bad' : '') + '">' + esc(p.status) + '</span></td>';
-    tr.addEventListener('click', () => { if (curTab() === 'live') stage.replay(p); });
+      '</td><td>' + esc(p.retries == null ? '' : p.retries) + '</td><td><span class="chip' + (bad ? ' bad' : '') + '">' + esc(p.status) + '</span></td><td><button class="btn small stepbtn" title="See the steps of this packet">Steps ›</button></td>';
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('.stepbtn')) { e.stopPropagation(); Journey.open(p); showTab('jny'); return; }
+      if (curTab() === 'live') stage.replay(p);
+    });
     tb.insertBefore(tr, tb.firstChild);
     while (tb.children.length > 100) tb.removeChild(tb.lastChild);
     $('log-empty').hidden = true;
@@ -247,6 +251,7 @@
       ingest(r.packets, first || r.packets.length > 24);
       const age = lastPacketAt ? Math.round((Date.now() - lastPacketAt) / 1000) : null;
       if (r.unconfigured) setConn('off', 'SET YOUR FIREBASE URL IN js/config.js');
+      else if (r.error) setConn('off', 'FIREBASE UNREACHABLE');
       else if (!shown.length && !stage.busy) setConn('', 'FIREBASE OK · waiting for the boards');
       else if (age != null && age < 6) setConn('live', 'LIVE · last packet ' + age + ' s ago');
       else setConn('', 'FIREBASE OK · idle ' + (age == null ? '' : age + ' s'));

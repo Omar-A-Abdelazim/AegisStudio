@@ -6,11 +6,11 @@
   const STATIONS = [
     { k: 'A', title: 'Node A', sub: 'keypad, encrypt, radio', left: 10 },
     { k: 'B', title: 'Node B', sub: 'checks, decrypt, report', left: 37 },
-    { k: 'S', title: 'Server', sub: 'your laptop, stores it', left: 64 },
+    { k: 'S', title: 'Firebase', sub: 'cloud database, stores it', left: 64 },
     { k: 'W', title: 'Website', sub: 'this page, draws it', left: 90 }
   ];
   const IDLE = {
-    A: ['waiting for a key press'], B: ['listening on the radio'], S: ['waiting for a POST'], W: ['polling every 1 s']
+    A: ['waiting for a key press'], B: ['listening on the radio'], S: ['waiting for a write'], W: ['polling every 1 s']
   };
   const ROCKET = '<svg class="rk" width="84" height="38" viewBox="-14 -6 84 38" aria-hidden="true">' +
     '<g class="flame"><path d="M3 10 L-12 16 L3 22 Z" fill="#F2FAFA"/><path d="M3 12.5 L-5 16 L3 19.5 Z" fill="#00B4B8"/></g>' +
@@ -145,7 +145,7 @@
       if (instant) {
         this.say('A', [p.method, 'encrypt ' + fmt(p.enc_ms) + ' ms']);
         this.say('B', checks(p, ccm).map((c) => ({ t: c.t, c: c.c })));
-        this.say('S', ['stored #' + p.id]); this.say('W', ['row added', { t: p.status, c: bad ? 'bad' : '' }]);
+        this.say('S', ['saved #' + p.id]); this.say('W', ['row added', { t: p.status, c: bad ? 'bad' : '' }]);
         this.airEl.textContent = airTxt; this.active('W', bad);
         await sleep(30);
         return;
@@ -175,7 +175,7 @@
         await this.wait(700);
         this.cap('A', '', '');
         await this.fly('A', 'S', { label: 'JSON', cls: 'bad', height: 150, duration: 1500 });
-        this.active('S', true); this.say('S', ['stored #' + p.id, { t: 'from node ' + p.node, c: '' }]);
+        this.active('S', true); this.say('S', ['saved #' + p.id, { t: 'from node ' + p.node, c: '' }]);
         await this.wait(450);
       } else {
         this.cap('A', '', '');
@@ -190,7 +190,7 @@
         // 4. Rocket 2: B -> Server
         this.cap('B', '', '');
         await this.fly('B', 'S', { label: 'JSON', cls: bad ? 'bad' : '', duration: 1200 });
-        this.active('S', bad); this.say('S', ['stored #' + p.id, 'from node ' + p.node]);
+        this.active('S', bad); this.say('S', ['saved #' + p.id, 'from node ' + p.node]);
         await this.wait(420);
       }
       // 5. Rocket 3: Server -> Website

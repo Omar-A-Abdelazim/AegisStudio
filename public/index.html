@@ -13,6 +13,7 @@
     <button class="tab" role="tab" id="t-live" aria-controls="tab-live" aria-selected="true">Live Lab Monitor</button>
     <button class="tab" role="tab" id="t-ana" aria-controls="tab-ana" aria-selected="false">Analytics &amp; MATLAB</button>
     <button class="tab" role="tab" id="t-rep" aria-controls="tab-rep" aria-selected="false">Interactive Report</button>
+    <button class="tab" role="tab" id="t-jny" aria-controls="tab-jny" aria-selected="false">Packet Journey</button>
   </nav>
   <div class="tools">
     <span class="pill" id="conn"><span class="dot"></span><span id="conn-txt">CONNECTING</span></span>
@@ -41,7 +42,7 @@
   </div>
   <div class="panel">
     <div class="ph"><h2>Packet log</h2><a class="btn small" href="#" id="csv1">Export CSV</a></div>
-    <div class="tablewrap" id="logwrap"><table id="log"><thead><tr><th>Time</th><th>Node</th><th>Dir</th><th>CH</th><th>Method</th><th>Seq</th><th>Epoch</th><th>Msg</th><th>Hex</th><th>Enc ms</th><th>Air ms</th><th>Retries</th><th>Status</th></tr></thead><tbody id="logbody"></tbody></table>
+    <div class="tablewrap" id="logwrap"><table id="log"><thead><tr><th>Time</th><th>Node</th><th>Dir</th><th>CH</th><th>Method</th><th>Seq</th><th>Epoch</th><th>Msg</th><th>Hex</th><th>Enc ms</th><th>Air ms</th><th>Retries</th><th>Status</th><th>Steps</th></tr></thead><tbody id="logbody"></tbody></table>
       <div class="empty" id="log-empty">No packets yet. Start Node A and Node B, or load demo data to see the page working.<br><button class="btn primary" id="b-demo2">Load demo data</button></div></div>
   </div>
 </section>
@@ -89,6 +90,8 @@
     <article class="sheet" id="sheet"></article>
   </div>
 </section>
+<!-- TAB 4 -->
+<section id="tab-jny" role="tabpanel" aria-labelledby="t-jny" hidden><div class="jny" id="jny-root"></div></section>
 </main>
 <script src="js/config.js"></script>
 <script src="js/theory.js"></script>
@@ -96,6 +99,7 @@
 <script src="js/backend.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/rocket.js"></script>
+<script src="js/journey.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
