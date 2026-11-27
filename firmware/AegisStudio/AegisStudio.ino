@@ -247,9 +247,8 @@ bool runAesCcm(const uint8_t *in, uint8_t *out, size_t len, uint32_t nonceVal, u
 }
 
 // ====================== WEB: telemetry to Firebase Realtime Database ======================
-#define WIFI_SSID    "HOTSPOT_NAME"
-#define WIFI_PASS    "HOTSPOT_PASSWORD"
-#define FIREBASE_URL "https://YOUR-PROJECT-default-rtdb.firebaseio.com"   // no slash at the end
+#include "secrets.h"   // WIFI_SSID and WIFI_PASS live here (not committed to GitHub, copy secrets.example.h)
+#define FIREBASE_URL "https://aegisstudio-5a06c-default-rtdb.firebaseio.com"   // no slash at the end
 #ifdef NODE_A
   #define NODE_ID 1
 #else

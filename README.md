@@ -11,7 +11,7 @@ Live monitor and report page for the two-node nRF24 encryption lab (NONE, XTEA, 
 
 ## Setup
 1. Firebase console: create a project, create a Realtime Database (locked mode), paste `database.rules.json` under Rules, Publish.
-2. Put the database URL in `public/js/config.js` and in the `.ino` (`FIREBASE_URL`), plus the Hotspot name and password in the `.ino`.
+2. Put the database URL in `public/js/config.js` and in the `.ino` (`FIREBASE_URL`), and copy `firmware/AegisStudio/secrets.example.h` to `secrets.h` with the Hotspot name and password (never commit that file).
 3. Push to `main`. Vercel redeploys on every push.
 4. The Hotspot the boards use needs internet.
 
