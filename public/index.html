@@ -7,8 +7,17 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="splash" class="noprint" role="status" aria-label="Loading AegisStudio">
+  <div class="sp-glow"></div>
+  <div class="sp-ring r1"></div><div class="sp-ring r2"></div><div class="sp-ring r3"></div>
+  <img class="sp-shield" src="img/shield-light.png" alt="" width="120" height="143">
+  <img class="sp-name" src="img/name-light.png" alt="AegisStudio" width="300" height="128">
+  <div class="sp-tag">Secure radio link lab</div>
+  <div class="sp-bar"><i></i></div>
+  <button type="button" class="sp-skip" id="sp-skip">Skip</button>
+</div>
 <header class="top noprint">
-  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#00B4B8" stroke-width="2.5"/><path d="M9 15h12M16 10l5 5-5 5" fill="none" stroke="#F2FAFA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>AegisStudio</div>
+  <div class="brand"><img src="img/shield-light.png" alt="" width="26" height="31"><img class="brand-name" src="img/name-light.png" alt="AegisStudio" height="34"></div>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button class="tab" role="tab" id="t-live" aria-controls="tab-live" aria-selected="true">Live Lab Monitor</button>
     <button class="tab" role="tab" id="t-ana" aria-controls="tab-ana" aria-selected="false">Analytics &amp; MATLAB</button>
@@ -93,6 +102,7 @@
 <!-- TAB 4 -->
 <section id="tab-jny" role="tabpanel" aria-labelledby="t-jny" hidden><div class="jny" id="jny-root"></div></section>
 </main>
+<script src="js/splash.js"></script>
 <script src="js/config.js"></script>
 <script src="js/theory.js"></script>
 <script src="js/demo.js"></script>
