@@ -93,8 +93,11 @@
     // Same number as the board's LCD: the firmware sends its running link quality (lq) with every record.
     const lastLq = (dir) => { for (let i = shown.length - 1; i >= 0; i--) { if (shown[i].dir === dir && num(shown[i].lq) != null) return Math.round(num(shown[i].lq)); } return null; };
     const tq = lastLq('TX'), rq = lastLq('RX');
-    $('c-lqtx').textContent = tq != null ? tq + '%' : '—';
-    $('c-lqrx').textContent = rq != null ? rq + '%' : '—';
+    // demo rows carry no lq, so fall back to a rough estimate from the last 20 rows
+    const txr = shown.filter(isNormalTx).slice(-20), att = txr.reduce((a, x) => a + 1 + (num(x.retries) || 0), 0);
+    const rxr = shown.filter((x) => x.dir === 'RX').slice(-20);
+    $('c-lqtx').textContent = tq != null ? tq + '%' : txr.length ? Math.round(100 * txr.filter((x) => x.status === 'ACK').length / att) + '%' : '—';
+    $('c-lqrx').textContent = rq != null ? rq + '%' : rxr.length ? Math.round(100 * rxr.filter((x) => x.status === 'ACK').length / rxr.length) + '%' : '—';
     const last = shown.slice(-10);
     const blocked = last.filter((x) => REJECT[x.status]).length, lost = last.filter((x) => x.status === 'TIMEOUT').length;
     const sys = $('c-sys');
