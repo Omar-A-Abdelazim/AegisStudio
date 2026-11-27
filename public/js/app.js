@@ -52,6 +52,7 @@
     lastPacketAt = Date.now();
     renderLogRow(p);
     renderCards();
+    if (p.dir === 'RX' || p.mode === 'tamper') renderTamper();
     if (REJECT[p.status]) showAlert(p);
     scheduleRender();
   }
@@ -150,6 +151,47 @@
     out.forEach((r) => { ['t', 'o', 'r'].forEach((k) => { if (r[k + 'x'] > r[k + 's']) r[k + 's'] = r[k + 'x']; }); });
     return out;
   }
+  // Tamper evidence: pair each tampered TX row with the RX row Node B reported for the same seq.
+  function tamperRows() {
+    const out = [];
+    shown.forEach((p) => {
+      if (p.dir !== 'TX' || p.mode !== 'tamper') return;
+      let rx = null;
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const r = shown[i];
+        if (r.dir === 'RX' && r.method === p.method && +r.seq === +p.seq && (+r.epoch || 0) === (+p.epoch || 0)) { rx = r; break; }
+      }
+      out.push({ p: p, rx: rx });
+    });
+    return out;
+  }
+  function diffMsg(sent, got) {
+    const a = String(sent == null ? '' : sent), b = String(got == null ? '' : got);
+    let h = '';
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const c = b.charAt(i); if (c === '') continue;
+      h += c === a.charAt(i) ? esc(c) : '<span class="diff">' + esc(c) + '</span>';
+    }
+    return h;
+  }
+  function tamperTable() {
+    const rows = tamperRows();
+    if (!rows.length) return '';
+    return '<table><thead><tr><th>Method</th><th>Seq</th><th>Sent (Node A)</th><th>Received (Node B)</th><th>Result</th></tr></thead><tbody>' +
+      rows.slice(-12).reverse().map((r) => {
+        const rx = r.rx, rej = rx && REJECT[rx.status];
+        let got, res;
+        if (!rx) { got = '…'; res = '<span class="chip">waiting for Node B</span>'; }
+        else if (rej) { got = '<i>dropped</i>'; res = '<span class="chip">REJECTED · ' + esc(rx.status) + '</span>'; }
+        else { got = diffMsg(r.p.msg, rx.msg); res = '<span class="chip bad">ACCEPTED · message altered</span>'; }
+        return '<tr><td>' + esc(r.p.method) + '</td><td>' + esc(r.p.seq) + '</td><td class="pair">' + esc(r.p.msg) + '</td><td class="pair">' + got + '</td><td>' + res + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function renderTamper() {
+    const h = tamperTable();
+    $('tamper-panel').hidden = !h;
+    $('tamper-live').innerHTML = h;
+  }
   function secTable(light) {
     const rows = secRows();
     const cell = (r, k) => { const s = r[k + 's'] || 0, x = r[k + 'x'] || 0; return s ? x + ' of ' + s + ' rejected' + (x < s ? ' · ' + (s - x) + ' accepted' : '') : '—'; };
@@ -209,6 +251,7 @@
       '<h2>Summary</h2><p>' + esc(summary) + '</p>' + ($('r-notes').value ? '<p style="margin-top:8px">' + esc($('r-notes').value) + '</p>' : '') +
       '<h2>Comparison by method and channel</h2><div class="tw"><table><thead><tr><th>Method</th><th>Channel</th><th>Packets</th><th>PDR</th><th>Enc ms</th><th>Air ms</th><th>Total ms</th><th>Retries</th><th>bps</th></tr></thead><tbody>' + (rows.join('') || '<tr><td colspan="9">No data yet.</td></tr>') + '</tbody></table></div>' +
       '<h2>Tampering and replay tests</h2><div class="tw">' + secTable(true) + '</div>' +
+      (tamperTable() ? '<div class="tw" style="margin-top:10px">' + tamperTable() + '</div>' : '') +
       '<h2>Graphs</h2><div class="figs">' +
       '<figure><svg class="chart" id="rp-split" viewBox="0 0 560 285"></svg><figcaption>Figure 1. Encrypt time (dark) and air time (teal) per method on CH ' + chSel + '.</figcaption></figure>' +
       '<figure><svg class="chart" id="rp-enc" viewBox="0 0 560 240"></svg><figcaption>Figure 2. Mean encryption time per method, magnified.</figcaption></figure>' +
@@ -262,7 +305,7 @@
     }
   }
   function reset() {
-    stage.clear(); shown = []; lastId = 0; animSeen.clear();
+    stage.clear(); shown = []; lastId = 0; animSeen.clear(); renderTamper();
     $('logbody').innerHTML = ''; $('log-empty').hidden = false;
     ['c-ch', 'c-mode', 'c-lqtx', 'c-lqrx'].forEach((id) => { $(id).textContent = '—'; });
     $('c-band').textContent = 'waiting for the first packet'; $('c-modenote').textContent = 'waiting for the first packet';

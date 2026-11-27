@@ -49,6 +49,11 @@
     <div class="stagewrap"><div class="stage" id="stage"></div></div>
     <p class="hint">Each rocket carries the message one hop and a new rocket takes it on. A shot-down rocket is a lost radio packet that the board retried. Click a log row to replay its flight.</p>
   </div>
+  <div class="panel" id="tamper-panel" hidden>
+    <div class="ph"><h2>Tampering evidence</h2><span class="badge">key C on Node A flips one bit in the air</span></div>
+    <div class="tablewrap" id="tamper-live"></div>
+    <p class="hint">Sent is what Node A typed. Received is what Node B decoded. Only AES-CCM notices the changed bit and rejects the packet. The other methods accept it, so the altered message gets through.</p>
+  </div>
   <div class="panel">
     <div class="ph"><h2>Packet log</h2><a class="btn small" href="#" id="csv1">Export CSV</a></div>
     <div class="tablewrap" id="logwrap"><table id="log"><thead><tr><th>Time</th><th>Node</th><th>Dir</th><th>CH</th><th>Method</th><th>Seq</th><th>Epoch</th><th>Msg</th><th>Hex</th><th>Enc ms</th><th>Air ms</th><th>Retries</th><th>Status</th><th>Steps</th></tr></thead><tbody id="logbody"></tbody></table>

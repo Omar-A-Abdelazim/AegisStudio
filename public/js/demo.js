@@ -50,11 +50,16 @@ function build() {
         let status = 'ACK';
         if (atk === 'replay') status = 'REPLAY_BLOCKED';
         else if (m === 'AES-CCM') status = 'BAD_TAG';
+        if (atk === 'tamper') {
+          // like the boards: Node A reports the message it sent, Node B reports what it received
+          out.push({ node: 1, dir: 'TX', channel: 115, method: m, seq, epoch: 0, msg: '2451', hex: hex(HEXLEN[m]),
+            enc_ms: ENC[m], air_ms: AIR[m], retries: 0, status: 'ACK', mode: 'tamper' });
+        }
         out.push({
           node: 2, dir: 'RX', channel: 115, method: m, seq, epoch: 0,
-          msg: status === 'ACK' ? (m === 'XTEA' ? '????' : '2451') : '',
+          msg: status === 'ACK' ? (atk === 'tamper' ? (m === 'XTEA' ? '\u00a4k7?' : '3451') : (m === 'XTEA' ? '????' : '2451')) : '',
           hex: hex(HEXLEN[m]), enc_ms: +(ENC[m] + 0.03).toFixed(2), air_ms: +(AIR[m] + 0.1).toFixed(2),
-          retries: 0, status, mode: atk
+          retries: 0, status, mode: atk === 'tamper' ? '' : atk
         });
       }
     });

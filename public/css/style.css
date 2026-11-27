@@ -245,3 +245,6 @@ tbody tr.fresh{animation:rowin .5s both}
   #splash{transition-duration:.15s}
 }
 @media print{#splash{display:none!important}}
+
+.diff{color:var(--alert);font-weight:700;text-decoration:underline}
+.pair{font-family:var(--mono)}
