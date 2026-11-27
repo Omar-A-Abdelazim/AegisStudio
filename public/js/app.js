@@ -90,12 +90,11 @@
     $('c-band').textContent = ck === '06' ? '≈ 2406 MHz, shares spectrum with Wi-Fi' : ck === '115' ? '≈ 2515 MHz, clean band' : '';
     $('c-mode').innerHTML = '<span class="keychip">' + (LETTER[p.method] || '?') + '</span>' + esc(p.method);
     $('c-modenote').textContent = NOTE[p.method] || '';
-    const tx = shown.filter(isNormalTx).slice(-20);
-    const att = tx.reduce((s, x) => s + 1 + (num(x.retries) || 0), 0);
-    const ok = tx.filter((x) => x.status === 'ACK').length;
-    $('c-lqtx').textContent = tx.length ? Math.round(100 * ok / att) + '%' : '—';
-    const rx = shown.filter((x) => x.dir === 'RX').slice(-20);
-    $('c-lqrx').textContent = rx.length ? Math.round(100 * rx.filter((x) => x.status === 'ACK').length / rx.length) + '%' : '—';
+    // Same number as the board's LCD: the firmware sends its running link quality (lq) with every record.
+    const lastLq = (dir) => { for (let i = shown.length - 1; i >= 0; i--) { if (shown[i].dir === dir && num(shown[i].lq) != null) return Math.round(num(shown[i].lq)); } return null; };
+    const tq = lastLq('TX'), rq = lastLq('RX');
+    $('c-lqtx').textContent = tq != null ? tq + '%' : '—';
+    $('c-lqrx').textContent = rq != null ? rq + '%' : '—';
     const last = shown.slice(-10);
     const blocked = last.filter((x) => REJECT[x.status]).length, lost = last.filter((x) => x.status === 'TIMEOUT').length;
     const sys = $('c-sys');
