@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "telemetry": {
+      ".read": true,
+      ".indexOn": ["ts"],
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['method', 'seq', 'status', 'ts'])"
+      }
+    },
+    "meta": {
+      ".read": true,
+      "resetTs": { ".write": true, ".validate": "newData.isNumber()" }
+    }
+  }
+}

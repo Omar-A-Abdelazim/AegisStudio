@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AegisStudio · Live Lab Monitor</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top noprint">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="#00B4B8" stroke-width="2.5"/><path d="M9 15h12M16 10l5 5-5 5" fill="none" stroke="#F2FAFA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>AegisStudio</div>
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button class="tab" role="tab" id="t-live" aria-controls="tab-live" aria-selected="true">Live Lab Monitor</button>
+    <button class="tab" role="tab" id="t-ana" aria-controls="tab-ana" aria-selected="false">Analytics &amp; MATLAB</button>
+    <button class="tab" role="tab" id="t-rep" aria-controls="tab-rep" aria-selected="false">Interactive Report</button>
+  </nav>
+  <div class="tools">
+    <span class="pill" id="conn"><span class="dot"></span><span id="conn-txt">CONNECTING</span></span>
+    <span class="pill demo" id="demo-badge" hidden>DEMO DATA</span>
+    <button class="btn small" id="b-demo">Load demo data</button>
+    <button class="btn small" id="b-reset">Reset session</button>
+  </div>
+</header>
+
+<main>
+<!-- TAB 1 -->
+<section id="tab-live" role="tabpanel" aria-labelledby="t-live" class="stack">
+  <div class="alertbar" id="alert" role="alert" hidden><div><b id="alert-t"></b><span id="alert-s"></span></div></div>
+  <div class="row">
+    <div class="card"><div class="lab">Active channel</div><div class="big" id="c-ch">—</div><div class="sub" id="c-band">waiting for the first packet</div></div>
+    <div class="card mode"><div class="lab">Encryption mode</div><div class="big xl" id="c-mode">—</div><div class="sub" id="c-modenote">waiting for the first packet</div></div>
+    <div class="card lq"><div class="lab">Link quality</div>
+      <div class="lqpair"><div><div class="who">TX · Node A → B</div><div class="big" id="c-lqtx">—</div></div><div class="sep"></div><div><div class="who">RX · Node B</div><div class="big" id="c-lqrx">—</div></div></div>
+      <div class="sub" id="c-lqnote">acked over attempts (TX), valid over received (RX)</div></div>
+    <div class="card"><div class="lab">System status</div><div class="big" id="c-sys">Idle</div><div class="sub" id="c-sysnote">no packets yet</div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h2>Message relay</h2><span class="badge" id="relay-info">queue 0 · nothing in flight</span></div>
+    <div class="stagewrap"><div class="stage" id="stage"></div></div>
+    <p class="hint">Each rocket carries the message one hop and a new rocket takes it on. A shot-down rocket is a lost radio packet that the board retried. Click a log row to replay its flight.</p>
+  </div>
+  <div class="panel">
+    <div class="ph"><h2>Packet log</h2><a class="btn small" href="#" id="csv1">Export CSV</a></div>
+    <div class="tablewrap" id="logwrap"><table id="log"><thead><tr><th>Time</th><th>Node</th><th>Dir</th><th>CH</th><th>Method</th><th>Seq</th><th>Epoch</th><th>Msg</th><th>Hex</th><th>Enc ms</th><th>Air ms</th><th>Retries</th><th>Status</th></tr></thead><tbody id="logbody"></tbody></table>
+      <div class="empty" id="log-empty">No packets yet. Start Node A and Node B, or load demo data to see the page working.<br><button class="btn primary" id="b-demo2">Load demo data</button></div></div>
+  </div>
+</section>
+
+<!-- TAB 2 -->
+<section id="tab-ana" role="tabpanel" aria-labelledby="t-ana" class="stack" hidden>
+  <div class="row">
+    <div class="card"><div class="lab">Packets sent</div><div class="big" id="k-n">0</div><div class="sub" id="k-n2">normal TX packets</div></div>
+    <div class="card"><div class="lab">Throughput</div><div class="big" id="k-thr">—</div><div class="sub">payload bits over (encrypt + air time)</div></div>
+    <div class="card"><div class="lab">Packet delivery rate</div><div class="big" id="k-pdr">—</div><div class="sub">ACKed over sent, attack tests excluded</div></div>
+  </div>
+  <div class="note" id="ana-empty">No data yet. Load demo data or run a test burst of 20 packets per cipher on each channel.</div>
+  <div class="grid2">
+    <div class="panel"><div class="ph"><h2>Latency splitter</h2><div class="seg" id="seg-ch" role="group" aria-label="Channel"><button data-ch="115" aria-pressed="true">CH 115</button><button data-ch="06" aria-pressed="false">CH 06</button></div></div>
+      <div class="legend"><span><i class="sw" style="background:#F2FAFA"></i>Encrypt / decrypt (ms)</span><span><i class="sw" style="background:#00B4B8"></i>Air time (ms)</span></div>
+      <svg class="chart" id="ch-split" viewBox="0 0 560 285" role="img" aria-label="Encrypt time and air time per method, side by side"></svg></div>
+    <div class="panel"><div class="ph"><h2>Encryption time, magnified</h2></div>
+      <svg class="chart" id="ch-enc" viewBox="0 0 560 240" role="img" aria-label="Mean encryption time per method"></svg></div>
+    <div class="panel"><div class="ph"><h2>Latency per packet, by channel</h2></div>
+      <div class="legend"><span><i class="sw" style="background:#F2FAFA"></i>CH 115</span><span><i class="sw ci" style="background:#00B4B8"></i>CH 06</span></div>
+      <svg class="chart" id="ch-lat" viewBox="0 0 560 300" role="img" aria-label="Total latency per packet on both channels"></svg></div>
+    <div class="panel"><div class="ph"><h2>Retries per packet</h2></div>
+      <div class="legend"><span><i class="sw" style="background:#F2FAFA"></i>CH 115</span><span><i class="sw ci" style="background:#00B4B8"></i>CH 06</span></div>
+      <svg class="chart" id="ch-ret" viewBox="0 0 560 300" role="img" aria-label="Retries per packet on both channels"></svg></div>
+    <div class="panel"><div class="ph"><h2>MATLAB vs boards: latency (ms)</h2></div>
+      <div class="legend"><span><i class="sw da"></i>MATLAB ideal</span><span><i class="sw ci" style="background:#00B4B8"></i>CH 115</span><span><i class="sw ho"></i>CH 06</span></div>
+      <svg class="chart" id="ch-ol" viewBox="0 0 400 280" role="img" aria-label="Ideal latency from MATLAB against measured latency"></svg></div>
+    <div class="panel"><div class="ph"><h2>MATLAB vs boards: delivery rate (%)</h2></div>
+      <div class="legend"><span><i class="sw da"></i>MATLAB ideal</span><span><i class="sw ci" style="background:#00B4B8"></i>CH 115</span><span><i class="sw ho"></i>CH 06</span></div>
+      <svg class="chart" id="ch-op" viewBox="0 0 400 280" role="img" aria-label="Ideal delivery rate from MATLAB against measured delivery rate"></svg></div>
+  </div>
+  <div class="panel"><div class="ph"><h2>Security tests</h2></div><div class="tablewrap" id="sec-ana"></div></div>
+</section>
+
+<!-- TAB 3 -->
+<section id="tab-rep" role="tabpanel" aria-labelledby="t-rep" hidden>
+  <div class="reportwrap">
+    <div class="cfg noprint">
+      <div><label for="r-title">Report title</label><input id="r-title" value="AegisStudio test report"></div>
+      <div><label for="r-group">Group / team</label><input id="r-group" placeholder="Names"></div>
+      <div><label for="r-notes">Notes</label><textarea id="r-notes" rows="4"></textarea></div>
+      <button class="btn primary" id="b-print">Print / Export PDF</button>
+      <p class="sub">In the print window choose "Save as PDF". Report values come from the packets shown on this page.</p>
+    </div>
+    <article class="sheet" id="sheet"></article>
+  </div>
+</section>
+</main>
+<script src="js/config.js"></script>
+<script src="js/theory.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/rocket.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
