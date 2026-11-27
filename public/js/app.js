@@ -60,7 +60,7 @@
     $('alert-t').textContent = p.status === 'REPLAY_BLOCKED' ? 'Replay blocked' : old ? 'Old-key message rejected' : 'Tampered message rejected';
     $('alert-s').textContent = p.status === 'REPLAY_BLOCKED'
       ? 'Seq ' + p.seq + ' was already used in epoch ' + (p.epoch || 0) + ', so Node B dropped it.'
-      : (old ? 'Authentication tag did not match the current key. ' : 'A bit was changed in transit and the tag no longer matches. ') + 'Seq ' + p.seq + ' on ' + p.method + ' was dropped (BAD_TAG).';
+      : (old ? 'Authentication tag did not match the current key. ' : p.status === 'CRC_FAIL' ? 'The CRC check failed, so the packet was damaged on the way. ' : 'A bit was changed in transit and the tag no longer matches. ') + 'Seq ' + p.seq + ' on ' + p.method + ' was dropped (' + p.status + ').';
     $('alert').hidden = false;
     clearTimeout(alertTimer);
     alertTimer = setTimeout(() => { $('alert').hidden = true; }, 10000);

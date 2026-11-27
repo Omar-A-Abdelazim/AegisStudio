@@ -75,8 +75,8 @@
       en: 'No ACK came back, so the sender resends (this is ARQ). It happened ' + retries + (retries === 1 ? ' time' : ' times') + '. The next try got through, which is why air_ms grew to ' + air + ' ms.',
       ar: 'ACK ما رجعش، فالمرسل بيعيد الإرسال (ده الـ ARQ). حصل ' + retries + ' مرة، والمحاولة اللي بعدها وصلت. عشان كده air_ms بقى ' + air + '.' });
     if (tam) S.push({ title: '5b · Someone flips a bit', loc: 'AIR', token: showHex(hexBad + crc.join('')), tone: 'bad',
-      en: 'One bit of the locked bytes changes in the air and the CRC is recomputed, so the packet still looks healthy. Note on the real boards: key C on Node A flips the bit without fixing the CRC, so NONE, XTEA and AES-CTR packets stop at the CRC check (status CRC_FAIL). This story shows the harder attack where the CRC is fixed too.',
-      ar: 'بت واحد من البايتات المقفولة بيتغيّر في الهواء والـ CRC بيتحسب من جديد فالباكيت لسه شكلها سليم. ملحوظة على البوردات الحقيقية: زرار C بيقلب البت من غير ما يصلّح الـ CRC، فباكيتات NONE وXTEA وAES-CTR بتقف عند فحص الـ CRC (CRC_FAIL). هنا بنوري الهجوم الأصعب اللي فيه الـ CRC مصلّح.',
+      en: 'One bit of the locked bytes changes in the air and the CRC is recomputed, so the packet still looks healthy. This is what key C does on the boards for NONE, XTEA and AES-CTR: the CRC is fixed, so only AES-CCM can notice.',
+      ar: 'بت واحد من البايتات المقفولة بيتغيّر في الهواء والـ CRC بيتحسب من جديد فالباكيت لسه شكلها سليم. ده اللي بيعمله زرار C على البوردات في NONE وXTEA وAES-CTR: الـ CRC بيتصلّح، فـ AES-CCM بس هو اللي يلاحظ.',
       rows: [{ label: 'what arrives at Node B', bytes: wire(ctBad, true) }] });
     if (rep) S.push({ title: '5b · An old packet comes back', loc: 'AIR', token: 'seq ' + seq + ' again', tone: 'bad',
       en: 'Earlier an attacker recorded packet seq ' + seq + '. Now they transmit the exact same bytes again. Every byte is valid, even the CRC and the tag.',

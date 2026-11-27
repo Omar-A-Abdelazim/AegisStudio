@@ -491,6 +491,9 @@ void sendMessageWithFlags(bool tamper, bool isReplay) {
 
   if (tamper) {
     buf[8] ^= 0x01;
+    if (currentMethod < 3) {
+      buf[24] = crc8(buf, 24);   // fix the CRC so only AES-CCM can notice the flipped bit
+    }
   }
 
   bool delivered = false;
