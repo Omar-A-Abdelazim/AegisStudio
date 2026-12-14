@@ -22,3 +22,12 @@ Import this repo as a project. Framework preset: Other. Leave the build command 
 - "Reset session" moves a marker in the database; old rows stay in Firebase (delete the `telemetry` node to wipe them).
 - "Load demo data" is local to the browser tab and never written to Firebase.
 - Export CSV downloads the rows currently shown (epoch is the last column).
+
+## Aegi, the robot guide (add-on)
+
+Aegi is an optional layer on top of the site. It explains each packet in one short line, follows the kit step by step, offers a guided tour, and lets the student pick in Packet Journey between reading the text or having Aegi explain each step. The chat answers with Google Gemini when a key is set, and with built-in answers when it is not.
+
+- Files: `public/buddy/` (the robot, styles and built-in answers) and `api/chat.js` (Vercel serverless function for Gemini).
+- AI key: set `GEMINI_API_KEY` in Vercel, Project Settings, Environment Variables, then redeploy. Optional `GEMINI_MODEL` picks another model. The key never reaches the browser.
+- Turn it off for one visit: add `?buddy=off` to the address.
+- Remove it: delete the `buddy/buddy.js` script line in `public/index.html`, the `public/buddy/` folder and `api/chat.js`.
