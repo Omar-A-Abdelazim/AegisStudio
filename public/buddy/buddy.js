@@ -14,6 +14,9 @@
   document.head.appendChild(css);
   const kn = document.createElement('script'); kn.src = ROOT + 'knowledge.js';
   document.head.appendChild(kn);
+  const bk = document.createElement('script'); bk.src = ROOT + 'bank.js';
+  document.head.appendChild(bk);
+  const BK = () => window.AegiBank || null;
   const K = () => window.AegiKnow || { KEYS: { pick: {} }, METHOD: {}, extra: () => '', answer: () => null };
 
   const $ = (id) => document.getElementById(id);
@@ -670,16 +673,60 @@
     ui.ai.textContent = aiState === 'on' ? 'متصل بالذكاء الاصطناعي' : 'شرح جاهز';
     ui.wrap.classList.toggle('ai-on', aiState === 'on');
   }
-  function localAnswer(qq, focus) {
+  // Questions about what just happened on the page are answered from the live feed.
+  function liveAnswer(qq, focus) {
     if (/(آخر|اخر|الباكيت دي|اللي حصل|اشرحلي:|اشرحلي أكتر:|الإنذار|الانذار)/.test(qq) && (focus || feed[0])) {
       const ev = focus || feed[0];
       const M = (ev.p && K().METHOD[ev.p.method]) || {};
       return '**' + ev.short + '**\n' + ev.text + (M.why ? '\n\n' + M.why : '');
     }
+    return null;
+  }
+  // Used when the AI is off or fails: the closest ready answer, even a loose one.
+  function localAnswer(qq, hit) {
+    if (hit && hit.score >= BK().LOOSE) return hit.answer;
     const a = K().answer(qq);
     if (a) return a;
     return 'السؤال ده محتاج الذكاء الاصطناعي، وهو مش متوصل دلوقتي. أقدر أشرحلك: الطرق الأربعة، التلاعب بـ C، الـ replay، القنوات، الإعادات، الـ burst.';
   }
+  const aiCache = new Map(); // answers from the AI in this visit, so a repeated question is instant
+  const cacheKey = (q) => (BK() ? BK().tokens(q).join(' ') : String(q).trim().toLowerCase());
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  // Asks the AI and shows its words as they arrive. Returns the full text, or null.
+  async function askAI(focus, onText) {
+    const ctrl = new AbortController();
+    let got = '', firstSeen = false;
+    const firstTimer = setTimeout(() => { if (!firstSeen) ctrl.abort(); }, 12000);
+    const allTimer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ stream: true, messages: chat.slice(-6).map((m) => ({ role: m.role, content: m.content })), context: focus ? eventContext(focus) : eventContext(null).slice(0, 700) }) });
+      if (!r.ok) {
+        if (r.status === 503) { aiState = 'off'; paintAI(); }
+        return null;
+      }
+      if (/json/.test(r.headers.get('content-type') || '')) {
+        const j = await r.json().catch(() => ({}));
+        return j.reply || null;
+      }
+      if (!r.body || !r.body.getReader) { got = await r.text(); return got.trim() || null; }
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      for (;;) {
+        const step = await reader.read();
+        if (step.done) break;
+        firstSeen = true;
+        got += dec.decode(step.value, { stream: true });
+        onText(got);
+      }
+      return got.trim() || null;
+    } catch (e) {
+      return got.trim() || null; // keep what already arrived
+    } finally {
+      clearTimeout(firstTimer); clearTimeout(allTimer);
+    }
+  }
+
   let busy = false;
   async function ask(text, focus) {
     const qq = String(text || '').trim();
@@ -687,22 +734,39 @@
     if (ui.panel.hidden) togglePanel(true);
     panelTab('chat');
     ui.input.value = '';
+    const prev = chat[chat.length - 1];
     chat.push({ role: 'user', content: qq }); renderChat(); saveChat();
     busy = true; ui.wrap.classList.add('busy'); react('think', 8000);
     ui.msgs.insertAdjacentHTML('beforeend', '<div class="ag-m bot typing" id="ag-typing"><p><i></i><i></i><i></i></p></div>');
     ui.msgs.scrollTop = ui.msgs.scrollHeight;
-    let reply = null, src = 'ai';
-    if (aiState === 'unknown' || aiState === 'checking') await checkAI();
-    if (aiState === 'on') {
-      try {
-        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: chat.slice(-10).map((m) => ({ role: m.role, content: m.content })), context: eventContext(focus) }) });
-        const j = await r.json().catch(() => ({}));
-        if (r.ok && j.reply) reply = j.reply;
-        else if (r.status === 503) { aiState = 'off'; paintAI(); }
-      } catch (e) {}
+    let reply = liveAnswer(qq, focus), src = 'local';
+    // A short "yes" or "no" right after the AI asked something goes back to the AI, not to the bank.
+    const followUp = prev && prev.src === 'ai' && /[؟?]\s*$/.test(prev.content) && qq.split(/\s+/).length <= 3;
+    const hit = !reply && BK() ? BK().find(qq) : null;
+    if (!reply && hit && hit.score >= BK().SURE && !followUp) reply = hit.answer;
+    const key = !focus && !followUp ? cacheKey(qq) : '';
+    if (!reply && key && aiCache.has(key)) { reply = aiCache.get(key); src = 'ai'; }
+    if (reply) {
+      await pause(250); // just long enough to see the robot "think"
+    } else {
+      if (aiState === 'unknown' || aiState === 'checking') await checkAI();
+      if (aiState === 'on') {
+        let live = null;
+        reply = await askAI(focus, (t) => {
+          if (!live) {
+            const ty = $('ag-typing'); if (ty) ty.remove();
+            ui.msgs.insertAdjacentHTML('beforeend', '<div class="ag-m bot" id="ag-live"><p dir="auto"></p></div>');
+            live = $('ag-live').firstChild;
+            react('talk', 6000);
+          }
+          live.innerHTML = fmt(t);
+          ui.msgs.scrollTop = ui.msgs.scrollHeight;
+        });
+        const lv = $('ag-live'); if (lv) lv.remove();
+        if (reply) { src = 'ai'; if (key) aiCache.set(key, reply); }
+      }
+      if (!reply) { reply = localAnswer(qq, hit); src = 'local'; }
     }
-    if (!reply) { await new Promise((ok) => setTimeout(ok, 500)); reply = localAnswer(qq, focus); src = 'local'; }
     const t = $('ag-typing'); if (t) t.remove();
     chat.push({ role: 'assistant', content: reply, src: src }); renderChat(); saveChat();
     busy = false; ui.wrap.classList.remove('busy'); react('happy', 1200);

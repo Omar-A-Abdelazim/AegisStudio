@@ -28,6 +28,8 @@ Import this repo as a project. Framework preset: Other. Leave the build command 
 Aegi is an optional layer on top of the site. It explains each packet in one short line, follows the kit step by step, offers a guided tour, and lets the student pick in Packet Journey between reading the text or having Aegi explain each step. The chat answers with Google Gemini when a key is set, and with built-in answers when it is not.
 
 - Files: `public/buddy/` (the robot, styles and built-in answers) and `api/chat.js` (Vercel serverless function for Gemini).
+- Question bank: `public/buddy/bank.js` holds about 160 ready answers (close to 1,000 ways of asking, in Egyptian Arabic, standard Arabic and English). A question that matches one is answered instantly with no AI call; only new or harder questions go to Gemini. To add one, add a line with the phrasings separated by `|` and the answer.
+- Speed: `api/chat.js` tries the fastest model first (`gemini-3.5-flash-lite`), sets thinking to the lowest level, keeps the prompt and the answer short, and streams the reply so the first words show right away. A model that gives nothing for 8 seconds is skipped. AI answers are also kept for the rest of the visit, so a repeated question is instant.
 - AI key: set `GEMINI_API_KEY` in Vercel, Project Settings, Environment Variables, then redeploy. Optional `GEMINI_MODEL` picks another model. The key never reaches the browser.
 - Turn it off for one visit: add `?buddy=off` to the address.
 - Remove it: delete the `buddy/buddy.js` script line in `public/index.html`, the `public/buddy/` folder and `api/chat.js`.
