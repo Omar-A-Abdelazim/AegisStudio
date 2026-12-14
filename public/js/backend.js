@@ -27,7 +27,10 @@
     return p;
   }
 
-  let nextId = 1, lastTs = 0, resetTs = 0, seen = new Set(), local = [];
+  // true: every page load or refresh starts with an empty log and shows only new packets.
+  // false: the page loads every packet since the last "Reset session".
+  const FRESH_ON_LOAD = window.AEGIS_FRESH_ON_LOAD !== false;
+  let nextId = 1, lastTs = 0, resetTs = 0, openedAt = 0, seen = new Set(), local = [];
   function give(p) { p.id = nextId++; return p; }
 
   async function getJson(path) {
@@ -52,15 +55,26 @@
     if (!configured()) return { packets: local.splice(0), reset: false, sessionStart: '', unconfigured: true };
     try {
       const meta = Number(await getJson('/meta/resetTs.json')) || 0;
+      if (first && FRESH_ON_LOAD) {
+        // Start empty: remember the newest row already in Firebase and show only what comes after it.
+        // Nothing is deleted from Firebase.
+        resetTs = meta; seen = new Set(); local = [];
+        const o = (await getJson('/telemetry.json?orderBy=%22ts%22&limitToLast=1')) || {};
+        lastTs = meta;
+        Object.keys(o).forEach((k) => { seen.add(k); if (o[k] && o[k].ts > lastTs) lastTs = o[k].ts; });
+        openedAt = Date.now();
+        return { packets: [], reset: false, sessionStart: stamp(openedAt) };
+      }
       if (first || meta !== resetTs) {
         const reset = !first;
         resetTs = meta; lastTs = meta; seen = new Set(); local = [];
         if (reset) nextId = 1;
+        openedAt = 0;
         const all = await fetchData(resetTs, 1500);
         return { packets: all, reset: reset, sessionStart: resetTs ? stamp(resetTs) : '' };
       }
       const fresh = await fetchData(lastTs, 0);
-      return { packets: fresh.concat(local.splice(0)), reset: false, sessionStart: resetTs ? stamp(resetTs) : '' };
+      return { packets: fresh.concat(local.splice(0)), reset: false, sessionStart: openedAt ? stamp(openedAt) : (resetTs ? stamp(resetTs) : '') };
     } catch (e) {
       // Firebase unreachable: still show demo packets that live in this tab
       return { packets: local.splice(0), reset: false, sessionStart: '', error: e };

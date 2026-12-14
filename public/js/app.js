@@ -228,8 +228,8 @@
 
   /* ---------- report ---------- */
   ['r-title', 'r-group', 'r-notes'].forEach((id) => {
-    try { const v = localStorage.getItem('cl-' + id); if (v != null) $(id).value = v; } catch (e) {}
-    $(id).addEventListener('input', () => { try { localStorage.setItem('cl-' + id, $(id).value); } catch (e) {} renderReport(); });
+    try { localStorage.removeItem('cl-' + id); } catch (e) {} // every page load starts fresh
+    $(id).addEventListener('input', renderReport);
   });
   function figs(ids, cap) { return ''; }
   function renderReport() {

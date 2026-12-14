@@ -24,10 +24,13 @@
   const REJECT = { BAD_TAG: 1, REPLAY_BLOCKED: 1, CRC_FAIL: 1 };
   const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = () => window.innerWidth <= 600;
+  // Nothing is kept between page loads: every refresh starts fresh (Omar's choice).
+  const mem = {};
   const store = {
-    get: (k, d) => { try { const v = localStorage.getItem('aegi-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: (k, v) => { try { localStorage.setItem('aegi-' + k, JSON.stringify(v)); } catch (e) {} }
+    get: (k, d) => (k in mem ? mem[k] : d),
+    set: (k, v) => { mem[k] = v; }
   };
+  try { Object.keys(localStorage).filter((k) => k.indexOf('aegi-') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 
   /* =========================================================
      1. Watch packets without touching the site's own code
@@ -633,9 +636,10 @@
   /* =========================================================
      6. Chat: AI when the server has a key, built-in answers otherwise
      ========================================================= */
-  let chat = [];
-  try { chat = JSON.parse(sessionStorage.getItem('aegi-chat') || '[]'); } catch (e) { chat = []; }
-  const saveChat = () => { try { sessionStorage.setItem('aegi-chat', JSON.stringify(chat.slice(-30))); } catch (e) {} };
+  // the chat lives only until the page is refreshed
+  const chat = [];
+  try { sessionStorage.removeItem('aegi-chat'); } catch (e) {}
+  const saveChat = () => { if (chat.length > 30) chat.splice(0, chat.length - 30); };
   const CHIPS = ['اشرحلي آخر باكيت', 'يعني إيه AES-CCM؟', 'إيه هو replay؟', 'ليه CH 06 أبطأ؟', 'الفرق بين CTR وCCM'];
   function renderChips() { ui.chips.innerHTML = CHIPS.map((c) => '<button type="button">' + esc(c) + '</button>').join(''); }
   function fmt(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>'); }
