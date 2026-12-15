@@ -333,7 +333,8 @@
       raf = requestAnimationFrame(() => { raf = 0; lookAt(e.clientX, e.clientY); });
     });
     window.addEventListener('scroll', () => { if (ui.wrap.classList.contains('away') && !Tour.on()) goHome(); }, { passive: true });
-    window.addEventListener('resize', () => { if (!Tour.on()) goHome(); });
+    placeBubble();
+    window.addEventListener('resize', () => { placeBubble(); if (!Tour.on()) goHome(); });
     paintMute();
     renderChips();
     renderKeys();
@@ -423,13 +424,20 @@
       if (i >= text.length) { clearInterval(typeTimer); el.textContent = text; ui.wrap.classList.remove('talking'); }
     }, 28);
   }
+  /* On phones the bubble must sit outside .ag-actor: the actor has will-change:transform,
+     which pins any position:fixed child to the robot, so the full-width bubble slid off screen. */
+  function placeBubble() {
+    if (!ui.bubble) return;
+    const host = small() ? ui.wrap : ui.actor;
+    if (ui.bubble.parentNode !== host) host.insertBefore(ui.bubble, host.firstChild);
+  }
   function armHide(ms) { clearTimeout(hideTimer); hideTimer = setTimeout(hideBubble, ms); }
   function say(ev, opts) {
     opts = opts || {};
     react(ev.mood, ev.mood === 'shock' || ev.mood === 'proud' ? 2800 : 2200);
     if (!ui.panel.hidden) { if (ui.wrap.querySelector('[data-p=feed]').hidden) ui.dot.hidden = false; return; }
     if (collapsed || (muted && !opts.force) || ((Tour.on() || JnyGuide.on()) && !opts.force)) { ui.dot.hidden = false; return; }
-    current = ev;
+    current = ev; placeBubble();
     const hasJny = ev.p && ev.p.method && ev.p.seq != null;
     ui.bubble.className = 'ag-bubble t-' + ev.mood + (opts.sticky ? ' stay' : '');
     ui.bubble.innerHTML =
