@@ -16,6 +16,8 @@
   document.head.appendChild(kn);
   const bk = document.createElement('script'); bk.src = ROOT + 'bank.js';
   document.head.appendChild(bk);
+  const jd = document.createElement('script'); jd.src = ROOT + 'journey-deep.js';
+  document.head.appendChild(jd);
   const BK = () => window.AegiBank || null;
   const K = () => window.AegiKnow || { KEYS: { pick: {} }, METHOD: {}, extra: () => '', answer: () => null };
 
@@ -790,14 +792,14 @@
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   // Asks the AI and shows its words as they arrive. Returns the full text, or null.
-  async function askAI(focus, onText) {
+  async function askAI(focus, onText, over) {
     const ctrl = new AbortController();
     let got = '', firstSeen = false;
     const firstTimer = setTimeout(() => { if (!firstSeen) ctrl.abort(); }, 12000);
     const allTimer = setTimeout(() => ctrl.abort(), 25000);
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ stream: true, messages: chat.slice(-6).map((m) => ({ role: m.role, content: m.content })), context: focus ? eventContext(focus) : eventContext(null).slice(0, 700) }) });
+        body: JSON.stringify({ stream: true, messages: over ? over.messages : chat.slice(-6).map((m) => ({ role: m.role, content: m.content })), context: over ? over.context : focus ? eventContext(focus) : eventContext(null).slice(0, 700) }) });
       if (!r.ok) {
         if (r.status === 503) { aiState = 'off'; paintAI(); }
         return null;
@@ -986,21 +988,103 @@
       const en = (card.querySelector('p:not(.jar)') || {}).textContent || '';
       const L = line(title, card.classList.contains('bad'), token, en);
       const n = title.match(/^(\d+)/), last = !root.querySelector('.jnav .jstep.cur ~ .jstep');
-      const ev = { mood: L.m, short: L.s, text: ar, keys: [], topic: 'general' };
+      const hasDeep = !!deepPanel();
+      const ev = { mood: L.m, short: L.s, text: hasDeep ? '' : ar, keys: [], topic: 'general' };
       const target = root.querySelector('.jtok') || root.querySelector('.jnode.active, .jnode.bad');
       flyTo(target, true);
-      say(ev, { force: true, sticky: true, keepPos: true,
-        actions: (ar ? '<button type="button" class="ag-why-btn" data-do="why">ليه؟</button>' : '') +
-          (last ? '' : '<button type="button" class="pri" data-do="jnext">الخطوة الجاية</button>') +
+      say(ev, { force: true, sticky: !hasDeep, keepPos: true,
+        actions: (last ? '' : '<button type="button" class="pri" data-do="jnext">الخطوة الجاية</button>') +
           '<button type="button" data-do="jread">هقرا بنفسي</button>' +
           (n ? '<span class="ag-tn">' + n[1] + ' / ' + root.querySelectorAll('.jnav .jstep').length + '</span>' : '') });
+    }
+
+    /* Deeper notes and questions for the step on screen. They live in the step's card,
+       stay while you ask, and each step keeps its own questions until the page is refreshed. */
+    const threads = new Map();
+    let qBusy = false, lastMsg = '';
+    function state() {
+      const card = root.querySelector('.jcard');
+      const g = (k) => { const b = root.querySelector('[data-g=' + k + '][aria-pressed=true]'); return b ? b.dataset.k : ''; };
+      const tokEl = root.querySelector('.jtok .jchip');
+      return { card: card, title: card ? ((card.querySelector('.jt') || {}).textContent || '') : '', ci: g('ci') || 'CCM', sc: g('sc') || 'normal',
+        token: tokEl ? tokEl.textContent : '', en: card ? ((card.querySelector('p:not(.jar)') || {}).textContent || '') : '',
+        ar: card ? ((card.querySelector('.jar') || {}).textContent || '') : '' };
+    }
+    const stepKey = (c) => c.ci + '|' + c.sc + '|' + c.title;
+    function airOf(en) { const m = en.match(/air_ms (?:grew to )?([\d.]+)/); return m ? m[1] : ''; }
+    function deepPanel() {
+      if (mode !== 'aegi' || !vis() || !window.AegiJny) return null;
+      const c = state(); if (!c.card) return null;
+      const have = root.querySelector('.ag-jdeep');
+      if (have && have.dataset.key === stepKey(c)) return have;
+      if (have) have.remove();
+      const mt = /^1 · /.test(c.title) ? c.token : ((c.token.match(/^seq \d+ · (.+)$/) || [])[1] || '');
+      if (/^[\x20-\x7E]{1,8}$/.test(mt)) lastMsg = mt;
+      const d = window.AegiJny.deep(c.title, { ci: c.ci, sc: c.sc, msgLen: lastMsg.length, air: airOf(c.en) });
+      if (!d) return null;
+      const box = document.createElement('section');
+      box.className = 'ag-jdeep'; box.dataset.key = stepKey(c); box.setAttribute('dir', 'rtl');
+      const last = !root.querySelector('.jnav .jstep.cur ~ .jstep');
+      box.innerHTML = '<div class="ag-jdh"><span class="ag-jface" aria-hidden="true"></span><b>Aegi بيشرح أعمق</b></div>' +
+        '<ol class="ag-jpts">' + d.pts.map((t, i) => '<li style="--i:' + i + '">' + fmt(t) + '</li>').join('') + '</ol>' +
+        '<div class="ag-jqa"><b class="ag-jqt">اسأل عن الخطوة دي قبل ما تكمل</b><div class="ag-jthread" aria-live="polite"></div>' +
+        '<div class="ag-jsug"></div>' +
+        '<form class="ag-jform"><input type="text" maxlength="300" dir="auto" placeholder="مثلا: ليه كده؟" aria-label="اسأل Aegi عن الخطوة دي"><button type="submit">اسأل</button></form>' +
+        (last ? '' : '<button type="button" class="ag-jnext" data-jx="next">الخطوة الجاية</button>') + '</div>';
+      box._qs = d.qs;
+      c.card.insertAdjacentElement('afterend', box);
+      paintThread(box);
+      return box;
+    }
+    function paintThread(box) {
+      box = box || root.querySelector('.ag-jdeep'); if (!box) return;
+      const th = threads.get(box.dataset.key) || [];
+      box.querySelector('.ag-jthread').innerHTML = th.map((x) =>
+        '<div class="ag-jq" dir="auto">' + esc(x.q) + '</div><div class="ag-ja' + (x.a ? '' : ' wait') + '" dir="auto">' + (x.a ? fmt(x.a) : '<i></i><i></i><i></i>') + '</div>').join('');
+      const asked = new Set(th.map((x) => x.q));
+      const left = (box._qs || []).map((q, i) => [q, i]).filter((x) => !asked.has(x[0][0]));
+      box.querySelector('.ag-jsug').innerHTML = left.map((x) => '<button type="button" data-jq="' + x[1] + '">' + esc(x[0][0]) + '</button>').join('');
+    }
+    function stepContext(c, box) {
+      const pts = box ? [...box.querySelectorAll('.ag-jpts li')].map((li) => li.textContent).join(' ') : '';
+      return ('The student is on a Packet Journey step and asks about THIS step only. Answer in Egyptian Arabic, deeper than the notes, 2 to 5 short sentences.\n' +
+        'Step: ' + c.title + '. Cipher: ' + c.ci + '. Scenario: ' + c.sc + '. Token: ' + c.token + '.\nSite text: ' + c.en + '\nNotes already shown: ' + pts).slice(0, 1150);
+    }
+    async function askStep(q, preset) {
+      q = String(q || '').trim();
+      const box = deepPanel(); if (!q || !box || qBusy) return;
+      pause();
+      const key = box.dataset.key, c = state();
+      const th = threads.get(key) || []; threads.set(key, th);
+      const item = { q: q, a: '' }; th.push(item); paintThread(box);
+      react('think', 1500);
+      if (preset) { await new Promise((ok) => setTimeout(ok, 350)); item.a = preset; }
+      else {
+        qBusy = true;
+        const hit = BK() ? BK().find(q) : null;
+        if (hit && hit.score >= BK().SURE) item.a = hit.answer;
+        else {
+          const prior = th.slice(0, -1).filter((x) => x.a).slice(-2);
+          const msgs = [];
+          prior.forEach((x) => { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: x.a }); });
+          msgs.push({ role: 'user', content: q });
+          const live = () => { const cur = root.querySelector('.ag-jdeep[data-key="' + CSS.escape(key) + '"]'); if (cur) paintThread(cur); };
+          const a = aiState === 'off' ? null : await askAI(null, (t) => { item.a = t; live(); }, { messages: msgs, context: stepContext(c, box) });
+          item.a = a || (hit && hit.score >= BK().LOOSE ? hit.answer : (K().answer(q) ||
+            'السؤال ده محتاج الذكاء الاصطناعي، وهو مش متوصل دلوقتي. جرّب واحد من الأسئلة الجاهزة تحت، أو اسألني في شات Aegi.'));
+        }
+        qBusy = false;
+      }
+      const cur = root.querySelector('.ag-jdeep[data-key="' + CSS.escape(key) + '"]');
+      if (cur) { paintThread(cur); const t = cur.querySelector('.ag-jthread'); const lastA = t && t.lastElementChild; if (lastA && lastA.scrollIntoView) lastA.scrollIntoView({ block: 'nearest', behavior: reduce() ? 'auto' : 'smooth' }); }
+      react('talk', 1400);
     }
     function setMode(m) {
       mode = m; store.set('jnyMode', m); lastKey = '';
       root.classList.toggle('ag-jaegi', m === 'aegi'); root.classList.remove('ag-jtext');
       root.querySelectorAll('.ag-jmode, .ag-jshow').forEach((x) => x.remove());
       control();
-      if (m === 'aegi') explain(true); else { hideBubble(); goHome(); }
+      if (m === 'aegi') { deepPanel(); explain(true); } else { root.querySelectorAll('.ag-jdeep').forEach((x) => x.remove()); hideBubble(); goHome(); }
     }
     function pause() { const b = root && root.querySelector('.jplay [data-g=play]'); if (b && /Pause/.test(b.textContent)) b.click(); }
     function next() { const b = root && root.querySelector('.jplay [data-g=next]'); if (b) b.click(); }
@@ -1013,7 +1097,19 @@
         if (b.dataset.jm === 'show') { root.classList.toggle('ag-jtext'); b.textContent = root.classList.contains('ag-jtext') ? 'اخفي الكلام المكتوب' : 'اعرض الكلام المكتوب'; return; }
         setMode(b.dataset.jm);
       }, true);
-      new MutationObserver(() => { control(); explain(false); }).observe(root, { childList: true });
+      new MutationObserver(() => { control(); deepPanel(); explain(false); }).observe(root, { childList: true });
+      root.addEventListener('click', (e) => {
+        const s = e.target.closest('[data-jq]');
+        if (s) { const box = root.querySelector('.ag-jdeep'); const x = box && box._qs && box._qs[+s.dataset.jq]; if (x) askStep(x[0], x[1]); return; }
+        if (e.target.closest('[data-jx=next]')) next();
+      });
+      root.addEventListener('submit', (e) => {
+        const f = e.target.closest('.ag-jform'); if (!f) return;
+        e.preventDefault();
+        const inp = f.querySelector('input'); const q = inp.value; inp.value = '';
+        askStep(q);
+      });
+      root.addEventListener('focusin', (e) => { if (e.target.closest('.ag-jform')) pause(); });
       // leaving the tab sends Aegi home
       const tab = $('tab-jny');
       if (tab) new MutationObserver(() => {

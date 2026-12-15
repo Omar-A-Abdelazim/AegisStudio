@@ -25,7 +25,7 @@ Import this repo as a project. Framework preset: Other. Leave the build command 
 
 ## Aegi, the robot guide (add-on)
 
-Aegi is an optional layer on top of the site. It explains each packet in one short line, follows the kit step by step, offers a guided tour, and lets the student pick in Packet Journey between reading the text or having Aegi explain each step. The chat answers with Google Gemini when a key is set, and with built-in answers when it is not.
+Aegi is an optional layer on top of the site. It explains each packet in one short line, follows the kit step by step, offers a guided tour, and lets the student pick in Packet Journey between reading the text or having Aegi explain each step. In Aegi mode, each step gets its own deeper notes (from `public/buddy/journey-deep.js`, written to match the firmware) and a small box to ask about that same step before moving on. Questions are kept per step until the page is refreshed, and free questions go to Gemini with that step's details as context, falling back to the built-in answers when Gemini is off. The chat answers with Google Gemini when a key is set, and with built-in answers when it is not.
 
 The Live page has a practice keypad laid out like the kit. Type a code and press `*` as Enter to see what it does on the kit; if a code sits unfinished for 2 seconds, Aegi says where you stopped and offers the ways to finish it. It only explains: it sends nothing to the boards. The kit itself shows the same kind of hint on its LCD after 2 seconds on an unfinished `#` code.
 

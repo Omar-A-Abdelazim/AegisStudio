@@ -361,3 +361,31 @@ html.aegi-on .alertbar>div{flex:1 1 260px}
 #jny-root.ag-jaegi.ag-jtext .jcard>p{display:block;animation:ag-in .35s var(--ag-ease) both}
 .ag-jshow{display:block;margin-top:10px;padding:0;border:0;background:none;color:var(--teal);font:600 13px var(--ag-ar);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){#jny-root.ag-jaegi.ag-jtext .jcard>p{animation:none}}
+
+/* Packet Journey: Aegi's deeper notes and questions for one step */
+.ag-jdeep{margin-top:12px;padding:16px;border-radius:14px;background:#111;border:1px solid var(--line2);font-family:var(--ag-ar);color:var(--text);animation:ag-in .35s var(--ag-ease) both}
+.ag-jdh{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;color:var(--teal)}
+.ag-jdh .ag-jface{background:var(--teal)}
+.ag-jpts{margin:0;padding:0 18px 0 0;display:grid;gap:9px;font-size:14px;line-height:1.75}
+.ag-jpts li{animation:ag-in .4s var(--ag-ease) both;animation-delay:calc(var(--i)*90ms)}
+.ag-jpts code,.ag-ja code{font:12.5px var(--mono,monospace);background:#1d1d1d;padding:1px 5px;border-radius:5px;direction:ltr;unicode-bidi:embed}
+.ag-jqa{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
+.ag-jqt{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+.ag-jthread{display:grid;gap:8px;max-height:320px;overflow:auto}
+.ag-jthread:empty{display:none}
+.ag-jq{justify-self:start;max-width:88%;padding:8px 12px;border-radius:12px;background:#1f2a2a;font-size:13.5px}
+.ag-ja{justify-self:end;max-width:94%;padding:9px 12px;border-radius:12px;background:#161616;border:1px solid var(--line2);font-size:14px;line-height:1.7}
+.ag-ja.wait{display:flex;gap:5px}
+.ag-ja.wait i{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:ag-blink2 1s infinite}
+.ag-ja.wait i:nth-child(2){animation-delay:.2s}.ag-ja.wait i:nth-child(3){animation-delay:.4s}
+.ag-jsug{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ag-jsug:empty{display:none}
+.ag-jsug button{min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--text);font:500 13px var(--ag-ar);cursor:pointer;text-align:right}
+.ag-jsug button:hover{border-color:var(--teal);color:var(--teal)}
+.ag-jform{display:flex;gap:8px;margin-top:8px}
+.ag-jform input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:#0D0D0D;color:var(--text);font:14px var(--ag-ar)}
+.ag-jform button,.ag-jnext{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--teal);color:#0D0D0D;font:700 14px var(--ag-ar);cursor:pointer}
+.ag-jnext{margin-top:10px;background:transparent;border:1px solid var(--teal);color:var(--teal)}
+.ag-jsug button:focus-visible,.ag-jform input:focus-visible,.ag-jform button:focus-visible,.ag-jnext:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (max-width:600px){.ag-jdeep{padding:12px}.ag-jpts{font-size:13.5px}.ag-jsug button{min-height:44px}.ag-jform input,.ag-jform button,.ag-jnext{min-height:44px}.ag-jnext{width:100%}}
+@media (prefers-reduced-motion:reduce){.ag-jdeep,.ag-jpts li{animation:none}.ag-ja.wait i{animation:none}}
