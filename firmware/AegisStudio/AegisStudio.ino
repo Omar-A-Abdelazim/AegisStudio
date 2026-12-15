@@ -8,6 +8,7 @@
 #include <WiFi.h>        // WEB: send results to the website
 #include <HTTPClient.h>  // WEB
 #include <WiFiClientSecure.h>
+#include "freertos/semphr.h"   // lock shared by loop() and the upload task
 
 // ====== اختار هوية البوردة: فعّل واحد بس ======
 //#define NODE_A
@@ -261,7 +262,12 @@ String tq[TQ_MAX];                       // records waiting to be sent: "key":{.
 uint8_t tqN = 0;
 uint32_t recCounter = 0;
 String bootId;                           // makes the keys unique after a reboot
-unsigned long lastActivity = 0;          // last radio test event, POST only after a quiet gap
+volatile unsigned long lastActivity = 0; // last radio test event, POST only after a quiet gap
+// The upload runs in its own task on the other CPU core, so a slow HTTPS call never freezes the keypad.
+// (Before, keys pressed during an upload were lost, e.g. the 3 of #13.)
+SemaphoreHandle_t tqLock = NULL;         // guards tq / tqN between loop() and the upload task
+volatile bool uploading = false;
+uint32_t tqDropped = 0;                  // oldest records dropped because the queue was full
 unsigned long lastWifiTry = 0;
 bool wifiAnnounced = false;
 
@@ -276,7 +282,6 @@ String hexStr(const uint8_t *d, uint8_t n) {
 void telemetryAdd(const char *dir, uint8_t method, uint16_t seq, const char *msg, const String &hex,
                   float enc, float air, uint8_t retries, const char *status, const char *mode,
                   uint8_t idx = 0, uint8_t total = 0) {
-  lastActivity = millis();
   String key = String(NODE_ID) + "-" + bootId + "-" + String(recCounter);
   String j = "\"" + key + "\":{\"n\":" + String(recCounter++) + ",\"node\":" + String(NODE_ID) + ",\"dir\":\"" + dir +
              "\",\"channel\":" + String(currentChannel) + ",\"method\":\"" + methodNames[method] + "\",\"seq\":" + String(seq) +
@@ -287,33 +292,75 @@ void telemetryAdd(const char *dir, uint8_t method, uint16_t seq, const char *msg
        ",\"mode\":\"" + mode + "\",\"lq\":" + String(linkQuality);
   if (total) j += ",\"idx\":" + String(idx) + ",\"total\":" + String(total);
   j += ",\"ts\":{\".sv\":\"timestamp\"}}";          // Firebase fills in the time
-  if (tqN == TQ_MAX) { for (uint8_t i = 1; i < TQ_MAX; i++) tq[i - 1] = tq[i]; tqN--; }
+  if (tqLock) xSemaphoreTake(tqLock, portMAX_DELAY);
+  lastActivity = millis();
+  if (tqN == TQ_MAX) { for (uint8_t i = 1; i < TQ_MAX; i++) tq[i - 1] = tq[i]; tqN--; tqDropped++; }
   tq[tqN++] = j;
+  if (tqLock) xSemaphoreGive(tqLock);
 }
 
-// called from loop(): keeps WiFi up and sends the queue, never while the radio test is running
+// Upload task (core 0): sends the queue to Firebase after a quiet gap, never while a test is running
+// or while you are typing on the keypad.
+void uploadTask(void *) {
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(250));
+    if (WiFi.status() != WL_CONNECTED) continue;
+    if (txLen > 0 || millis() - lastActivity < 1500) continue;
+    String body = "{";
+    xSemaphoreTake(tqLock, portMAX_DELAY);
+    uint8_t n = tqN;
+    uint32_t dropped0 = tqDropped;
+    for (uint8_t i = 0; i < n; i++) { if (i) body += ","; body += tq[i]; }
+    xSemaphoreGive(tqLock);
+    if (n == 0) continue;
+    body += "}";
+    uploading = true;
+    int code = -1;
+    {
+      WiFiClientSecure client;
+      client.setInsecure();              // no certificate check: fine for a course project
+      HTTPClient http;
+      http.setTimeout(6000);
+      if (http.begin(client, String(FIREBASE_URL) + "/telemetry.json")) {
+        http.addHeader("Content-Type", "application/json");
+        code = http.PATCH(body);
+        http.end();
+      }
+    }
+    uploading = false;
+    if (code == 200) {
+      xSemaphoreTake(tqLock, portMAX_DELAY);
+      uint32_t lost = tqDropped - dropped0;            // records pushed out while we were uploading
+      uint8_t drop = (n > lost) ? n - (uint8_t)lost : 0;
+      if (drop > tqN) drop = tqN;
+      for (uint8_t i = drop; i < tqN; i++) tq[i - drop] = tq[i];
+      tqN -= drop;
+      xSemaphoreGive(tqLock);
+    } else {
+      Serial.printf("WEB: Firebase PATCH failed (%d), will retry\n", code);
+      vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+  }
+}
+
+// called from loop(): starts the upload task once and keeps WiFi up (never blocks)
 void telemetryLoop() {
+  if (!tqLock) {
+    tqLock = xSemaphoreCreateMutex();
+    xTaskCreatePinnedToCore(uploadTask, "upload", 16384, NULL, 1, NULL, 0);
+  }
   unsigned long now = millis();
   if (WiFi.status() != WL_CONNECTED) {
     if (now - lastWifiTry > 8000) { lastWifiTry = now; WiFi.disconnect(); WiFi.begin(WIFI_SSID, WIFI_PASS); }
     return;
   }
   if (!wifiAnnounced) { wifiAnnounced = true; Serial.print("WiFi OK, IP: "); Serial.println(WiFi.localIP()); }
-  if (tqN == 0 || now - lastActivity < 1500) return;
-  String body = "{";
-  for (uint8_t i = 0; i < tqN; i++) { if (i) body += ","; body += tq[i]; }
-  body += "}";
-  WiFiClientSecure client;
-  client.setInsecure();                  // no certificate check: fine for a course project
-  HTTPClient http;
-  http.setTimeout(6000);
-  if (http.begin(client, String(FIREBASE_URL) + "/telemetry.json")) {
-    http.addHeader("Content-Type", "application/json");
-    int code = http.PATCH(body);
-    http.end();
-    if (code == 200) tqN = 0;
-    else Serial.printf("WEB: Firebase PATCH failed (%d), will retry\n", code);
-  }
+}
+
+// A radio test waits for an upload in progress to finish, so Wi-Fi traffic doesn't skew its timing.
+void waitUploadIdle() {
+  unsigned long t0 = millis();
+  while (uploading && millis() - t0 < 7000) delay(5);
 }
 // ======================================================================================
 
@@ -333,6 +380,7 @@ void runBurstTest() {
   uint8_t okCount = 0;
   float sumEnc = 0.0, sumAir = 0.0;
   uint16_t totalRetries = 0;
+  waitUploadIdle();
   unsigned long burstStart = millis();
 
   Serial.printf("\n=== STARTING BURST TEST (20 PKTS) | Method:%s | CH:%d ===\n",
@@ -440,6 +488,7 @@ void runBurstTest() {
 // ---------- دالة الإرسال (عادي / تلاعب / إعادة إرسال) ----------
 void sendMessageWithFlags(bool tamper, bool isReplay) {
   if (txLen == 0) { setStatus("Empty", 1000); redraw(); return; }
+  waitUploadIdle();
 
   char copy[MAX_TEXT + 1];
   byte copyLen = txLen;
@@ -800,12 +849,8 @@ void loop() {
   if (key == '*') {
     sendMessage();
   } else if (key == '#') {
-    if (txLen > 0) {
-      txLen = 0; txMsg[0] = '\0';
-    } else {
-      txMsg[txLen++] = '#';
-      txMsg[txLen] = '\0';
-    }
+    // # always starts a fresh code: it clears whatever was typed and puts # first, in one press.
+    txMsg[0] = '#'; txMsg[1] = '\0'; txLen = 1;
     redraw();
   } else if (key == 'D') {
     if (txLen > 0) txMsg[--txLen] = '\0';
