@@ -36,6 +36,17 @@ html.aegi-on .alertbar>div{flex:1 1 260px}
 .aegi-now.t-shock,.aegi-now.t-alert{border-color:var(--alert)!important;box-shadow:0 0 0 1px rgba(255,107,107,.25),0 12px 34px rgba(255,107,107,.12)}
 .aegi-now.t-proud{box-shadow:var(--ag-glow)}
 .an-keys{display:flex;gap:6px;align-items:center;min-width:52px;justify-content:center}
+.an-kit{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.an-cap{font:600 11.5px var(--ag-ar);color:var(--muted);text-align:center;direction:rtl}
+.an-kit .an-keys{min-height:40px}
+.an-pad{display:grid;grid-template-columns:repeat(4,34px);gap:6px;direction:ltr}
+.an-pk{height:34px;padding:0;border-radius:9px;background:#0D0D0D;border:1px solid var(--line2);border-bottom-width:3px;color:var(--text);font:700 14px var(--mono);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,background .2s,color .2s,transform .12s}
+.an-pk.fn{color:var(--teal)}
+.an-pk:hover{border-color:var(--teal)}
+.an-pk:active{transform:translateY(2px);border-bottom-width:1px}
+.an-pk:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.an-pk.sel{border-color:var(--teal);box-shadow:0 0 0 2px rgba(0,180,184,.35)}
+.an-pk.hit{background:var(--teal);color:#0D0D0D;border-color:var(--teal);animation:ag-press .5s var(--ag-ease) both;animation-delay:calc(var(--i,0)*140ms)}
 
 .an-flow{--at:0;--pad:30px;position:relative;height:78px;direction:ltr}
 .an-rail{position:absolute;left:var(--pad);right:var(--pad);top:13px;height:3px;border-radius:2px;background:var(--line)}
@@ -80,7 +91,19 @@ html.aegi-on .alertbar>div{flex:1 1 260px}
 .an-prog::before{content:'';flex:1;height:6px;border-radius:3px;background:var(--line)}
 .an-prog i{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--teal);transition:width .35s var(--ag-ease);max-width:calc(100% - 64px)}
 .an-prog span{font:12px var(--mono);color:var(--muted);min-width:54px;text-align:right}
-@media (max-width:900px){.aegi-now{grid-template-columns:1fr;gap:14px}.an-keys{justify-content:flex-start}}
+@media (max-width:900px){.aegi-now{grid-template-columns:1fr;gap:14px}}
+@media (max-width:600px){
+  .aegi-now{padding:16px 14px!important;gap:16px}
+  .an-pad{grid-template-columns:repeat(4,minmax(48px,64px));gap:8px}
+  .an-pk{height:48px;font-size:18px;border-radius:12px}
+  .an-cap{font-size:13px}
+  .an-flow{--pad:24px}
+  .an-st{width:62px}
+  .an-st b{font-size:11px}
+  .an-st small{font-size:9.5px;white-space:normal;line-height:1.25}
+  .an-flow{height:92px}
+  .an-line{font-size:15.5px}
+}
 
 /* =========================================================
    The robot

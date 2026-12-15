@@ -485,7 +485,7 @@
     '9': 'رقم. بعد # بيبقى #9* يعني بداية جديدة (epoch).', '0': 'رقم. بعد # بيبقى #0* يعني شاشة المعلومات.',
     'A': 'بيمسح الشاشة.', 'B': 'بيغيّر طريقة التشفير للي بعدها.',
     'C': 'بيبعت وهو بيقلب bit في الهوا (اختبار تلاعب).', 'D': 'بيمسح آخر حرف.',
-    '*': 'إرسال.', '#': 'بيبدأ كود زي #1 أو #4.'
+    '*': 'إرسال.', '#': 'بيمسح اللي مكتوب ويبدأ كود، زي #13* أو #4*.'
   };
   const PAD = ['1', '2', '3', 'A', '4', '5', '6', 'B', '7', '8', '9', 'C', '*', '0', '#', 'D'];
   function renderKeys() {
@@ -512,7 +512,9 @@
       const box = document.createElement('section');
       box.className = 'panel aegi-now noprint'; box.id = 'aegi-now';
       box.innerHTML =
-        '<div class="an-keys" id="an-keys">' + keyChips(['*'], 'ghost') + '</div>' +
+        '<div class="an-kit"><span class="an-cap">كيبورد الكيت · دوس على أي زرار يشرحه</span>' +
+          '<div class="an-keys" id="an-keys">' + keyChips(['*'], 'ghost') + '</div>' +
+          '<div class="an-pad" id="an-pad">' + PAD.map((k) => '<button type="button" class="an-pk' + (/[A-D]/.test(k) ? ' fn' : '') + '" data-key="' + esc(k) + '" aria-label="زرار ' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div></div>' +
         '<div class="an-flow" id="an-flow" aria-hidden="true"><div class="an-rail"><i class="an-fill"></i></div>' +
           ST.map((s, i) => '<div class="an-st" data-s="' + s[0] + '" style="--n:' + i + '"><span class="an-node"></span><b>' + s[1] + '</b><small></small></div>').join('') +
           '<span class="an-pkt"></span></div>' +
@@ -523,6 +525,20 @@
       live.insertBefore(box, alertbar ? alertbar.nextSibling : live.firstChild);
       $('an-jny').addEventListener('click', () => { if (ev && ev.p) openJourney(ev.p); });
       $('an-ask').addEventListener('click', () => { if (ev && ev.p) ask('اشرحلي: ' + ev.short, ev); else togglePanel(true); });
+      $('an-pad').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-key]'); if (!b) return;
+        $('an-pad').querySelectorAll('.an-pk').forEach((x) => x.classList.toggle('sel', x === b));
+        const line = $('an-line'); line.textContent = 'زرار ' + b.dataset.key + ': ' + KEYDOC[b.dataset.key];
+        line.classList.remove('in'); void line.offsetWidth; line.classList.add('in');
+        react('talk', 900);
+      });
+    }
+    function lightPad(keys) {
+      const pad = $('an-pad'); if (!pad) return;
+      const btns = [...pad.querySelectorAll('.an-pk')];
+      btns.forEach((x) => { x.classList.remove('hit', 'sel'); x.style.removeProperty('--i'); });
+      void pad.offsetWidth;
+      (keys || []).forEach((k, i) => { const b = btns.find((x) => x.dataset.key === k); if (b) { b.style.setProperty('--i', i); b.classList.add('hit'); } });
     }
     function caps(p, s) {
       const st = p.status, rej = !!REJECT[st];
@@ -537,6 +553,7 @@
       ev = e;
       timers.forEach(clearTimeout); timers = [];
       $('an-keys').innerHTML = e.keys && e.keys.length ? keyChips(e.keys, 'press') : keyChips(['*'], 'ghost');
+      lightPad(e.keys);
       const line = $('an-line'); line.textContent = e.short;
       line.classList.remove('in'); void line.offsetWidth; line.classList.add('in');
       $('an-jny').disabled = !(e.p && e.p.method && e.p.seq != null);
