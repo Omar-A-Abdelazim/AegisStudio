@@ -502,6 +502,76 @@
   }
 
   /* =========================================================
+     3b. Practice keypad on the site: works like the kit, * is Enter.
+         Aegi stays quiet while you type; after 2 s on an unfinished code it says where you stopped.
+         It only explains: the site can't send anything to the boards.
+     ========================================================= */
+  const CODES = {
+    '#0': 'الكيت هيعرض شاشة المعلومات 6 ثواني.',
+    '#1': 'الكيت هيحوّل على قناة 115.',
+    '#2': 'الكيت هيحوّل على قناة 06.',
+    '#3': 'الكيت هيبعت burst من 20 باكيت ورا بعض.',
+    '#4': 'الكيت هيبعت باكيت قديمة تاني عشان يجرّب الـ replay، وNode B المفروض ترفضها.',
+    '#9': 'الكيت هيصفّر العدادات ويبدأ مفتاح جلسة جديد (epoch).',
+    '#10': 'طريقة التشفير هتبقى NONE، يعني الرسايل اللي بعدها من غير تشفير.',
+    '#11': 'طريقة التشفير هتبقى XTEA للرسايل اللي بعدها.',
+    '#12': 'طريقة التشفير هتبقى AES-CTR للرسايل اللي بعدها.',
+    '#13': 'طريقة التشفير هتبقى AES-CCM للرسايل اللي بعدها، ودي الأقوى لأنها بتكشف التلاعب.'
+  };
+  const SUG = {
+    '#': [['#1*', 'قناة 115'], ['#2*', 'قناة 06'], ['#3*', 'burst'], ['#4*', 'replay'], ['#9*', 'بداية جديدة'], ['#0*', 'معلومات'], ['#1', 'اختار تشفير #10 لـ #13']],
+    '#1': [['#10*', 'NONE'], ['#11*', 'XTEA'], ['#12*', 'AES-CTR'], ['#13*', 'AES-CCM'], ['#1*', 'قناة 115']]
+  };
+  const Pad = (function () {
+    let buf = '', idle = null;
+    const MAX = 16;
+    function draw() {
+      const el = $('an-buf'); if (el) el.textContent = buf;
+      const lcd = $('an-lcd'); if (lcd) lcd.classList.toggle('empty', !buf);
+    }
+    function sug(list) {
+      const el = $('an-sug'); if (!el) return;
+      el.hidden = !list || !list.length;
+      el.innerHTML = (list || []).map((x) => '<button type="button" class="an-sb" data-code="' + esc(x[0]) + '"><kbd>' + esc(x[0]) + '</kbd>' + esc(x[1]) + '</button>').join('');
+    }
+    function wait() { clearTimeout(idle); idle = buf ? setTimeout(stuck, 2000) : null; }
+    // 2 s without a key and nothing entered yet
+    function stuck() {
+      if (!buf) return;
+      if (buf === '#') { Now.say('بدأت أمر بـ # ولسه مكملتوش. كمّل برقم وبعدين *:'); sug(SUG['#']); }
+      else if (buf === '#1') { Now.say('شكلك بتختار طريقة تشفير. كمّل رقم من 0 لـ 3، أو * لوحدها تحوّل على قناة 115:'); sug(SUG['#1']); }
+      else if (CODES[buf]) { Now.say(buf + ' جاهز، دوس * عشان يتنفذ. ' + CODES[buf]); sug([[buf + '*', 'نفّذ']]); }
+      else if (buf[0] === '#') {
+        const near = buf.length > 2 && buf.startsWith('#1') ? SUG['#1'] : SUG['#'];
+        Now.say(buf + ' مش كود معروف، والكيت هيكتب Invalid Code. امسح بـ D أو ابدأ تاني بـ #. ممكن تقصد:'); sug(near);
+      } else { Now.say('كتبت ' + buf + '. دوس * عشان تتبعت متشفرة، أو C عشان تتبعت وفيها bit متقلب.'); sug(null); }
+      react('think', 1200);
+    }
+    function enter() {
+      clearTimeout(idle); sug(null);
+      const code = buf; buf = ''; draw();
+      if (!code) Now.say('مفيش حاجة مكتوبة، والكيت هيكتب Empty.');
+      else if (CODES[code]) Now.say(code + '* على الكيت: ' + CODES[code]);
+      else if (code[0] === '#') { Now.say(code + ' مش كود معروف، والكيت هيكتب Invalid Code. الأكواد اللي شغالة:'); sug(SUG['#']); }
+      else Now.say('الكيت هيشفّر ' + code + ' بطريقة التشفير الحالية ويبعتها لـ Node B.');
+      react(code && (CODES[code] || code[0] !== '#') ? 'happy' : 'think', 1000);
+    }
+    function press(k) {
+      if (k === '*') return enter();
+      sug(null);
+      if (k === '#') buf = '#';
+      else if (k === 'D') buf = buf.slice(0, -1);
+      else if (k === 'A') { buf = ''; Now.say('الشاشة اتمسحت.'); }
+      else if (k === 'B') { Now.say('B بتغيّر طريقة التشفير على الكيت للي بعدها: NONE ثم XTEA ثم AES-CTR ثم AES-CCM.'); }
+      else if (k === 'C') { Now.say('C بتبعت اللي مكتوب وهي بتقلب bit في الهوا، عشان تشوف مين يكشف التلاعب.'); buf = ''; }
+      else if (buf.length < MAX) buf += k;
+      draw(); wait();
+    }
+    function run(code) { buf = code.replace(/\*$/, ''); draw(); if (/\*$/.test(code)) enter(); else { clearTimeout(idle); stuck(); } }
+    return { press: press, run: run };
+  })();
+
+  /* =========================================================
      4. "Now" strip on the Live page: pressed keys + packet hopping station by station
      ========================================================= */
   const Now = (function () {
@@ -512,14 +582,16 @@
       const box = document.createElement('section');
       box.className = 'panel aegi-now noprint'; box.id = 'aegi-now';
       box.innerHTML =
-        '<div class="an-kit"><span class="an-cap">كيبورد الكيت · دوس على أي زرار يشرحه</span>' +
+        '<div class="an-kit"><span class="an-cap">جرّب هنا زي الكيت، و* هي Enter</span>' +
           '<div class="an-keys" id="an-keys">' + keyChips(['*'], 'ghost') + '</div>' +
+          '<div class="an-lcd" id="an-lcd" dir="ltr" aria-live="polite"><span id="an-buf"></span><i class="an-cur"></i></div>' +
           '<div class="an-pad" id="an-pad">' + PAD.map((k) => '<button type="button" class="an-pk' + (/[A-D]/.test(k) ? ' fn' : '') + '" data-key="' + esc(k) + '" aria-label="زرار ' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div></div>' +
         '<div class="an-flow" id="an-flow" aria-hidden="true"><div class="an-rail"><i class="an-fill"></i></div>' +
           ST.map((s, i) => '<div class="an-st" data-s="' + s[0] + '" style="--n:' + i + '"><span class="an-node"></span><b>' + s[1] + '</b><small></small></div>').join('') +
           '<span class="an-pkt"></span></div>' +
         '<div class="an-say"><p class="an-line" id="an-line" dir="auto">اكتب رقم على الكيت ودوس *، وهتشوف رحلته هنا.</p>' +
           '<div class="an-prog" id="an-prog" hidden><i></i><span></span></div>' +
+          '<div class="an-sug" id="an-sug" hidden></div>' +
           '<div class="an-act"><button type="button" class="an-b pri" id="an-jny" disabled>شوف الرحلة</button><button type="button" class="an-b" id="an-ask">اسأل Aegi</button></div></div>';
       const alertbar = $('alert');
       live.insertBefore(box, alertbar ? alertbar.nextSibling : live.firstChild);
@@ -527,11 +599,18 @@
       $('an-ask').addEventListener('click', () => { if (ev && ev.p) ask('اشرحلي: ' + ev.short, ev); else togglePanel(true); });
       $('an-pad').addEventListener('click', (e) => {
         const b = e.target.closest('[data-key]'); if (!b) return;
-        $('an-pad').querySelectorAll('.an-pk').forEach((x) => x.classList.toggle('sel', x === b));
-        const line = $('an-line'); line.textContent = 'زرار ' + b.dataset.key + ': ' + KEYDOC[b.dataset.key];
-        line.classList.remove('in'); void line.offsetWidth; line.classList.add('in');
-        react('talk', 900);
+        b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
+        Pad.press(b.dataset.key);
       });
+      $('an-sug').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-code]'); if (!b) return;
+        Pad.run(b.dataset.code);
+      });
+    }
+    function sayLine(t) {
+      const line = $('an-line'); if (!line) return;
+      line.textContent = t;
+      line.classList.remove('in'); void line.offsetWidth; line.classList.add('in');
     }
     function lightPad(keys) {
       const pad = $('an-pad'); if (!pad) return;
@@ -599,7 +678,7 @@
       const f = $('an-flow'); if (!f) return;
       f.classList.remove('blip'); void f.offsetWidth; f.classList.add('blip');
     }
-    return { build: build, show: show, progress: progress, blip: blip };
+    return { build: build, show: show, progress: progress, blip: blip, say: sayLine };
   })();
 
   function openJourney(p) {

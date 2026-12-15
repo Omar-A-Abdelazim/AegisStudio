@@ -165,6 +165,17 @@ void drawTx() {
   lcd.write((uint8_t)(linkUp ? 0 : 1));
 }
 
+// Kit help: if a # code sits unfinished for 2 s, the top line suggests how to finish it.
+unsigned long lastKeyAt = 0;
+bool hintShown = false;
+const char *codeHint(const char *c) {
+  if (strcmp(c, "#") == 0) return "0-4 9 10-13 *";
+  if (strcmp(c, "#1") == 0) return "*=CH115 0-3=Enc";
+  const char *ok[] = {"#0", "#2", "#3", "#4", "#9", "#10", "#11", "#12", "#13"};
+  for (byte i = 0; i < 9; i++) if (strcmp(c, ok[i]) == 0) return "Press * to run";
+  return "Bad code: D or #";
+}
+
 void redraw() {
   if (millis() < infoUntil) { drawInfo(); return; }
   drawRx();
@@ -841,10 +852,18 @@ void loop() {
     redraw();
   }
 
+  if (txLen > 0 && txMsg[0] == '#' && !hintShown && now - lastKeyAt >= 2000) {
+    hintShown = true;
+    setStatus(codeHint(txMsg), 4000);
+    redraw();
+  }
+
   char key = keypad.getKey();
   if (!key) return;
 
   Serial.print("Key pressed: "); Serial.println(key);
+  lastKeyAt = millis();
+  if (hintShown) { hintShown = false; setStatus(nullptr, 0); }
 
   if (key == '*') {
     sendMessage();
